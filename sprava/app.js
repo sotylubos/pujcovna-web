@@ -42,6 +42,19 @@ const range = (r) => (r.start_date === r.end_date ? `${wd(r.start_date)} ${dm(r.
 const todayIso = () => iso(new Date());
 const itemName = (id) => S.items.find((i) => i.id === id)?.name || id;
 const nowCz = () => new Date().toLocaleDateString('cs-CZ');
+const madeAt = (r) => {
+  if (!r.created_at) return '';
+  const d = new Date(r.created_at);
+  return `${d.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' })} v ${d.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}`;
+};
+const ymd = (s) => s.replace(/-/g, '');
+const gcalUrl = (r) => {
+  const end = pd(r.end_date); end.setDate(end.getDate() + 1);
+  const endIso = `${end.getFullYear()}${String(end.getMonth() + 1).padStart(2, '0')}${String(end.getDate()).padStart(2, '0')}`;
+  const lines = [`Zákazník: ${r.customer_name}`, r.phone && `Telefon: ${fmtPhone(r.phone)}`, r.email && `E-mail: ${r.email}`, r.address && `Adresa: ${r.address}`, r.delivery && 'Dovoz', `Rezervace #${r.code}`, r.note && `Poznámka zákazníka: ${r.note}`, r.admin_note && `Moje poznámka: ${r.admin_note}`].filter(Boolean);
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: `${itemName(r.item_id)} – ${r.customer_name}`, dates: `${ymd(r.start_date)}/${endIso}`, details: lines.join('\n'), location: r.delivery && r.address ? r.address : FIRM.addr });
+  return `https://calendar.google.com/calendar/render?${q}`;
+};
 const PAID = { unpaid: 'Nezaplaceno', cash: 'Zaplaceno hotově', qr_onsite: 'Zaplaceno QR na místě', transfer: 'Zaplaceno převodem', deposit: 'Strženo z kauce' };
 
 function toast(msg) {
@@ -497,6 +510,7 @@ const ACT = {
   }),
   eet: (r) => eetResSheet(r),
   qr: (r) => qrSheet(r),
+  cal: (r) => { window.open(gcalUrl(r), '_blank', 'noopener'); },
   cancel: (r) => {
     const paid = r.paid_status !== 'unpaid', dep = r.deposit_status === 'received';
     sheet(`<h3>Storno rezervace</h3>
@@ -619,12 +633,13 @@ function card(r) {
   return `<article class="card" data-id="${r.id}">
     <div class="row"><div><p class="item">${esc(itemName(r.item_id))}</p><div class="dates">${esc(range(r))} <span class="muted" style="font-weight:500">· ${daysWord(n)}</span></div></div><span class="code">#${esc(r.code)}</span></div>
     <div class="who"><b>${esc(r.customer_name)}</b>${contact}</div>
+    ${madeAt(r) ? `<div class="muted" style="font-size:13px;margin:2px 0 6px">${r.source === 'phone' ? 'Zadáno' : 'Rezervace přijata'} ${madeAt(r)}</div>` : ''}
     ${r.address ? `<div class="who"><a href="https://mapy.cz/?q=${encodeURIComponent(r.address)}" target="_blank" rel="noopener">${esc(r.address)}</a></div>` : ''}
     ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
     ${r.admin_note ? `<div class="note" style="background:#FFF4E8">Moje poznámka: ${esc(r.admin_note)}</div>` : ''}
     <div class="tags">${tags.join('')}</div>
     <div class="money"><span>Nájem <b>${kc(r.rent_amount)}</b></span><span>Kauce <b>${kc(r.deposit_amount)}</b></span></div>
-    <div class="actions">${acts}${['pending', 'confirmed', 'returned'].includes(r.status) ? '<button class="btn ghost" data-a="edit">Upravit</button>' : ''}<button class="btn ghost" data-a="mail" aria-label="Napsat e-mail">E-mail</button><button class="btn ghost" data-a="note" aria-label="Poznámka">Poznámka</button>${eetOn() && ['confirmed', 'returned'].includes(r.status) ? '<button class="btn ghost" data-a="eet">EET</button>' : ''}</div>
+    <div class="actions">${acts}${['pending', 'confirmed', 'returned'].includes(r.status) ? '<button class="btn ghost" data-a="edit">Upravit</button>' : ''}${['pending', 'confirmed'].includes(r.status) ? '<button class="btn ghost" data-a="cal">📅 Do kalendáře</button>' : ''}<button class="btn ghost" data-a="mail" aria-label="Napsat e-mail">E-mail</button><button class="btn ghost" data-a="note" aria-label="Poznámka">Poznámka</button>${eetOn() && ['confirmed', 'returned'].includes(r.status) ? '<button class="btn ghost" data-a="eet">EET</button>' : ''}</div>
   </article>`;
 }
 
