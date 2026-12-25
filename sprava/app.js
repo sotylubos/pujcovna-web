@@ -7,7 +7,7 @@ const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: true, storageK
 
 const FIRM = { name: 'Půjčovna Žďár', owner: 'Lubomír Šotek', ico: '71391134', addr: 'Světnov 201, 591 02 Žďár nad Sázavou', phone: '+420 777 097 902', email: 'info@pujcovna-zdar.cz' };
 const app = document.getElementById('app');
-const S = { tab: 'poptavky', items: [], res: [], closures: [], calY: 0, calM: 0, archive: 'vse', hYear: 0, hQ: '', hist: [], eet: {}, stats: null, statDays: 30, statMetric: 'visits', ov: { st: 'aktivni', item: 'vse', q: '' }, push: 'unknown', user: null, settings: {} };
+const S = { tab: 'ted', items: [], res: [], closures: [], calY: 0, calM: 0, archive: 'vse', hYear: 0, hQ: '', hist: [], eet: {}, stats: null, statDays: 30, statMetric: 'visits', ov: { st: 'aktivni', item: 'vse', year: 'vse', q: '' }, push: 'unknown', user: null, settings: {} };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kc = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' Kč';
@@ -61,6 +61,72 @@ function toast(msg) {
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
   setTimeout(() => t.remove(), 2600);
 }
+function toastUndo(msg, undo) {
+  const t = document.createElement('div'); t.className = 'toast undo'; t.textContent = msg;
+  const b = document.createElement('button'); b.textContent = 'Zpět'; b.onclick = () => { t.remove(); undo(); }; t.appendChild(b);
+  document.body.appendChild(t); setTimeout(() => t.remove(), 7000);
+}
+
+/* ---------- animace (styl macOS) ---------- */
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(.22,.8,.24,1)';
+function genie(el, opening) {
+  const hh = el.scrollHeight; el.style.overflow = 'hidden'; el.style.transformOrigin = '50% 0';
+  const an = el.animate([
+    { height: '0px', opacity: 0, clipPath: 'polygon(47% 0,53% 0,50.5% 100%,49.5% 100%)', transform: 'scaleX(.55) translateY(-6px)' },
+    { offset: .45, opacity: .85, clipPath: 'polygon(22% 0,78% 0,62% 100%,38% 100%)', transform: 'scaleX(.85) translateY(-2px)' },
+    { height: hh + 'px', opacity: 1, clipPath: 'polygon(0 0,100% 0,100% 100%,0 100%)', transform: 'none' },
+  ], { duration: opening ? 750 : 550, easing: EASE, direction: opening ? 'normal' : 'reverse', fill: 'both' });
+  an.finished.then(() => { an.cancel(); el.style.overflow = ''; el.style.transformOrigin = ''; }).catch(() => {});
+  return an;
+}
+function dust(el) {
+  return new Promise((res) => {
+    if (!el || calm()) return res();
+    const r = el.getBoundingClientRect(), layer = document.createElement('div');
+    layer.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:50'; document.body.appendChild(layer);
+    const n = Math.max(30, Math.min(110, Math.round((r.width * r.height) / 220)));
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('i'), x = r.left + Math.random() * r.width, y = r.top + Math.random() * r.height, z = 1 + Math.random() * 2.4;
+      p.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:${z}px;height:${z}px;border-radius:50%;background:${Math.random() < .55 ? '#111' : '#9a9a9a'}`;
+      layer.appendChild(p);
+      p.animate([{ transform: 'translate(0,0)', opacity: .85 }, { transform: `translate(${25 + Math.random() * 90}px,${-(8 + Math.random() * 60)}px)`, opacity: 0 }], { duration: 650 + Math.random() * 450, delay: ((x - r.left) / r.width) * 380, fill: 'both' });
+    }
+    el.style.overflow = 'hidden';
+    el.animate([{ opacity: 1, clipPath: 'inset(0 0 0 0)' }, { opacity: .2, filter: 'blur(2px)', clipPath: 'inset(0 0 0 100%)' }], { duration: 620, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(() => el.animate([{ height: el.offsetHeight + 'px' }, { height: '0px', marginBottom: '0px' }], { duration: 300, fill: 'forwards' }), 560);
+    setTimeout(() => { layer.remove(); res(); }, 1150);
+  });
+}
+let QL = null;
+const qlFrom = (it, p) => { const a = it.getBoundingClientRect(), b = p.getBoundingClientRect(); return `translate(${a.left + a.width / 2 - (b.left + b.width / 2)}px,${a.top + a.height / 2 - (b.top + b.height / 2)}px) scale(${a.width / b.width},${Math.max(.05, a.height / b.height)})`; };
+function openQL(it, html, init) {
+  QL?.ov.remove();
+  const ov = document.createElement('div'); ov.id = 'ql';
+  ov.innerHTML = `<div class="qlp" role="dialog" aria-modal="true"><button class="qlx" aria-label="Zavřít">✕</button>${html}</div>`;
+  document.body.appendChild(ov); const p = ov.firstElementChild; QL = { ov, p, it };
+  ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('.qlx')) closeQL(); });
+  init && init(ov);
+  if (calm() || !it) return;
+  p.animate([{ transform: qlFrom(it, p), opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.2,.85,.25,1)' });
+  ov.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+}
+async function closeQL(now) {
+  if (!QL) return; const q = QL; QL = null;
+  if (!now && !calm()) {
+    q.ov.style.pointerEvents = 'none';
+    q.ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 360, fill: 'both' });
+    try { await q.p.animate([{ transform: 'none' }, { transform: document.contains(q.it) ? qlFrom(q.it, q.p) : 'scale(.9)' }], { duration: 360, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'both' }).finished; } catch {}
+  }
+  q.ov.remove();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches?.('input,textarea,select') || document.getElementById('sheet')) return;
+  if (QL) { if (e.key === 'Escape' || e.code === 'Space') { e.preventDefault(); closeQL(); } return; }
+  if (e.code !== 'Space') return;
+  const it = document.activeElement?.closest?.('.it') || document.querySelector('.it:hover');
+  if (it) { e.preventDefault(); showDetail(it); }
+});
 
 /* ---------- přihlášení ---------- */
 async function boot() {
@@ -538,7 +604,13 @@ const ACT = {
       el.querySelector('#pok').onclick = async () => {
         const { error } = await sb.from('pj_reservations').delete().eq('id', r.id);
         if (error) { toast('Smazání se nepovedlo: ' + error.message); return; }
-        S.res = S.res.filter((x) => x.id !== r.id); closeSheet(); render(); toast('Poptávka smazána');
+        closeSheet(); await dust(document.querySelector(`.it[data-id="${r.id}"]`));
+        S.res = S.res.filter((x) => x.id !== r.id); render();
+        toastUndo(`Smazáno: ${r.customer_name}`, async () => {
+          const back = await sb.from('pj_reservations').insert(r).select().single();
+          if (back.error) return toast('Obnovení se nepovedlo: ' + back.error.message);
+          S.res.push(back.data); S.res.sort((a, b) => a.start_date.localeCompare(b.start_date)); render();
+        });
       };
     });
   },
@@ -596,132 +668,148 @@ const ACT = {
   (el) => (el.querySelector('#sv').onclick = async () => { closeSheet(); await patch(r, { admin_note: el.querySelector('#an').value }, 'Uloženo'); })),
 };
 
-/* ---------- karta rezervace ---------- */
-function card(r) {
-  const n = nDays(r), t = todayIso();
-  const tags = [];
-  if (r.status === 'pending') tags.push('<span class="tag new">Nová poptávka</span>');
-  if (r.status === 'confirmed') tags.push(r.start_date <= t && r.end_date >= t ? '<span class="tag ok">Právě půjčeno</span>' : r.end_date < t ? '<span class="tag warn">Mělo být vráceno</span>' : '<span class="tag ok">Potvrzeno</span>');
-  if (r.status === 'rejected') tags.push('<span class="tag">Odmítnuto</span>');
-  if (r.status === 'cancelled') tags.push('<span class="tag">Storno</span>');
-  if (r.status === 'returned') tags.push('<span class="tag ok">Vráceno</span>');
-  if (r.source === 'phone') tags.push('<span class="tag">Telefonem</span>');
-  if (r.delivery) tags.push('<span class="tag warn">Dovoz</span>');
+/* ---------- řádek, náhled ---------- */
+const STL = { pending: 'Nová', confirmed: 'Potvrzeno', returned: 'Vráceno', rejected: 'Odmítnuto', cancelled: 'Storno' };
+const info = (t) => `<button class="i" data-info="${esc(t)}" aria-label="Vysvětlení">i</button>`;
+let LAST = Date.now(); try { const v = +localStorage.getItem('pj-seen'); if (v) LAST = v; } catch {}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { try { localStorage.setItem('pj-seen', String(Date.now())); } catch {} } });
+
+/* co je u rezervace potřeba udělat jako další krok: [akce, popisek] */
+function nextStep(r) {
+  const t = todayIso();
+  if (r.status === 'pending') return ['confirm', 'Potvrdit'];
+  if (r.status === 'confirmed') {
+    if (r.deposit_status === 'none' && r.start_date <= t) return ['depIn', 'Vzít kauci'];
+    if (r.deposit_status === 'none' && r.paid_status === 'unpaid') return ['depIn', 'Vzít kauci'];
+    if (r.start_date <= t) return ['back', 'Vráceno'];
+    return null;
+  }
+  if (r.status === 'returned' && r.paid_status === 'unpaid') return ['paid', 'Zaplaceno?'];
+  return null;
+}
+function dateCls(r) {
+  if (r.status !== 'confirmed') return '';
+  const t = todayIso(), x = new Date(); x.setDate(x.getDate() + 1); const tm = iso(x);
+  const d = r.start_date > t ? r.start_date : r.end_date;
+  return d < t ? ' now' : d === t ? ' now' : d === tm ? ' soon' : '';
+}
+function warnTags(r) {
+  const out = [], t = todayIso(), er = S.eet[r.id] || [];
+  if (r.status === 'confirmed' && r.end_date < t) out.push('<span class="tag warn">Mělo být vráceno</span>');
+  if (r.status === 'returned' && r.paid_status === 'unpaid') out.push('<span class="tag warn">Nezaplaceno</span>');
+  if (r.delivery && ['pending', 'confirmed'].includes(r.status)) out.push('<span class="tag warn">Dovoz</span>');
+  if (er.some((x) => x.status === 'error')) out.push('<span class="tag warn">EET chyba</span>');
+  else if (er.some((x) => x.status === 'pending')) out.push('<span class="tag warn">EET čeká</span>');
+  return out.join('');
+}
+function row(r, o = {}) {
+  const step = o.step ? nextStep(r) : null;
+  const fresh = r.status === 'pending' && r.created_at && new Date(r.created_at).getTime() > LAST ? ' fresh' : '';
+  return `<div class="it s-${r.status}${fresh}" data-id="${r.id}">
+    <div class="line"><button class="hd" data-open="${r.id}">
+      <span class="t1"><b>${esc(r.customer_name)}</b>${o.status ? `<span class="tag">${STL[r.status]}</span>` : ''}${warnTags(r)}</span>
+      <span class="t2"><span class="due${dateCls(r)}">${esc(range(r))}</span> ${esc(itemName(r.item_id))}${step ? '' : ` · ${kc(r.rent_amount)}`}</span></button>
+    ${step ? `<button class="btn sm primary" data-a="${step[0]}">${step[1]}</button>` : ''}</div></div>`;
+}
+function detail(r) {
+  const b = (a, l, c = 'ghost') => `<button class="btn sm ${c}" data-a="${a}">${l}</button>`;
+  const step = nextStep(r), main = step?.[0];
+  const money = [], msg = [], more = [];
   if (r.status === 'confirmed' || r.status === 'returned') {
-    tags.push(r.paid_status === 'unpaid' ? '<span class="tag warn">Nezaplaceno</span>' : `<span class="tag ok">${PAID[r.paid_status]}</span>`);
-    if (r.deposit_status === 'received') tags.push('<span class="tag ok">Kauce u nás</span>');
-    if (r.deposit_status === 'returned') tags.push('<span class="tag">Kauce vrácena</span>');
-    if (r.deposit_status === 'partial') tags.push(`<span class="tag warn">Zadrženo ${kc(r.deposit_retained)}</span>`);
+    if (main !== 'paid') money.push(b('paid', r.paid_status === 'unpaid' ? 'Zaplaceno' : 'Platba'));
+    if (main !== 'depIn') money.push(b(r.status === 'confirmed' && r.deposit_status === 'none' ? 'depIn' : 'depFix', 'Kauce'));
+    if (r.status === 'confirmed') money.push(b('qr', 'QR platba'));
+    if (eetOn()) money.push(b('eet', 'EET'));
   }
+  if (r.phone) msg.push(`<a class="btn sm ghost" href="tel:${esc(r.phone.replace(/\s/g, ''))}">Zavolat</a>`);
+  if (r.email) msg.push(b('mail', 'E-mail'));
+  if (['pending', 'confirmed'].includes(r.status)) msg.push(b('cal', 'Do kalendáře'));
+  if (['pending', 'confirmed', 'returned'].includes(r.status)) more.push(b('edit', 'Upravit'));
+  more.push(b('note', 'Poznámka'));
+  if (r.status === 'confirmed' && main !== 'back') more.push(b('back', 'Vráceno'));
+  if (r.status === 'returned') more.push(b('unreturn', 'Zpět do půjčeno'));
+  if (r.status === 'pending') more.push(b('reject', 'Odmítnout', 'danger'));
+  if (['pending', 'confirmed'].includes(r.status)) more.push(b('cancel', 'Storno', 'danger'));
+  if (['pending', 'rejected', 'cancelled'].includes(r.status)) more.push(b('purge', 'Smazat', 'danger'));
+  const dep = { none: 'nepřijata', received: 'u nás', returned: 'vrácena', partial: `zadrženo ${kc(r.deposit_retained)}` }[r.deposit_status];
   const er = S.eet[r.id] || [];
-  if (er.length) {
-    const sum = er.filter((x) => x.status === 'ok').reduce((a, x) => a + Number(x.amount), 0);
-    if (er.some((x) => x.status === 'error')) tags.push('<span class="tag warn">EET chyba</span>');
-    else if (er.some((x) => x.status === 'pending')) tags.push('<span class="tag warn">EET čeká na odeslání</span>');
-    else tags.push(`<span class="tag ok">EET ✓ ${kc(sum)}</span>`);
-  }
-  let acts = '';
-  if (r.status === 'pending') acts = `<button class="btn primary" data-a="confirm">Potvrdit</button><button class="btn danger" data-a="reject">Odmítnout</button><button class="btn ghost" data-a="cancel">Storno</button><button class="btn ghost" data-a="purge">Smazat úplně</button>`;
-  else if (r.status === 'confirmed') acts =
-    `${r.paid_status === 'unpaid' ? '<button class="btn accent" data-a="paid">Zaplaceno</button>' : '<button class="btn ghost" data-a="paid">Platba</button>'}` +
-    `${r.deposit_status === 'none' ? '<button class="btn primary" data-a="depIn">Kauce převzata</button>' : '<button class="btn ghost" data-a="depFix">Kauce</button>'}` +
-    `<button class="btn ghost" data-a="qr">QR platba</button>` +
-    `<button class="btn ghost" data-a="back">Vráceno</button><button class="btn ghost" data-a="cancel">Storno</button>`;
-  else if (r.status === 'rejected' || r.status === 'cancelled') acts = `<button class="btn ghost" data-a="purge">Smazat úplně</button>`;
-  else if (r.status === 'returned') acts = `<button class="btn ghost" data-a="paid">Platba</button><button class="btn ghost" data-a="depFix">Kauce</button><button class="btn accent" data-a="unreturn">Vrátit zpět do půjčeno</button>`;
-  const contact = [r.phone && `<a href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(fmtPhone(r.phone))}</a>`, r.email && `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`].filter(Boolean).join('');
-  return `<article class="card" data-id="${r.id}">
-    <div class="row"><div><p class="item">${esc(itemName(r.item_id))}</p><div class="dates">${esc(range(r))} <span class="muted" style="font-weight:500">· ${daysWord(n)}</span></div></div><span class="code">#${esc(r.code)}</span></div>
-    <div class="who"><b>${esc(r.customer_name)}</b>${contact}</div>
-    ${madeAt(r) ? `<div class="muted" style="font-size:13px;margin:2px 0 6px">${r.source === 'phone' ? 'Zadáno' : 'Rezervace přijata'} ${madeAt(r)}</div>` : ''}
-    ${r.address ? `<div class="who"><a href="https://mapy.cz/?q=${encodeURIComponent(r.address)}" target="_blank" rel="noopener">${esc(r.address)}</a></div>` : ''}
-    ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
-    ${r.admin_note ? `<div class="note" style="background:#FFF4E8">Moje poznámka: ${esc(r.admin_note)}</div>` : ''}
-    <div class="tags">${tags.join('')}</div>
-    <div class="money"><span>Nájem <b>${kc(r.rent_amount)}</b></span><span>Kauce <b>${kc(r.deposit_amount)}</b></span></div>
-    <div class="actions">${acts}${['pending', 'confirmed', 'returned'].includes(r.status) ? '<button class="btn ghost" data-a="edit">Upravit</button>' : ''}${['pending', 'confirmed'].includes(r.status) ? '<button class="btn ghost" data-a="cal">📅 Do kalendáře</button>' : ''}<button class="btn ghost" data-a="mail" aria-label="Napsat e-mail">E-mail</button><button class="btn ghost" data-a="note" aria-label="Poznámka">Poznámka</button>${eetOn() && ['confirmed', 'returned'].includes(r.status) ? '<button class="btn ghost" data-a="eet">EET</button>' : ''}</div>
-  </article>`;
+  const kv = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
+  const group = (t, a) => (a.length ? `<div class="grp"><span>${t}</span><div class="actions">${a.join('')}</div></div>` : '');
+  return `<div data-id="${r.id}"><h3>${esc(r.customer_name)}</h3>
+    <p class="sub">${esc(itemName(r.item_id))} · ${esc(range(r))} · ${daysWord(nDays(r))} <span class="tag">${STL[r.status]}</span>${warnTags(r)}</p>
+    <dl>${kv('Nájem', `<b>${kc(r.rent_amount)}</b> · ${PAID[r.paid_status].toLowerCase()}`)}${kv('Kauce', `<b>${kc(r.deposit_amount)}</b> · ${dep}`)}
+      ${kv('Telefon', r.phone ? esc(fmtPhone(r.phone)) : '')}${kv('E-mail', r.email ? esc(r.email) : '')}
+      ${kv('Adresa', r.address ? `<a href="https://mapy.cz/?q=${encodeURIComponent(r.address)}" target="_blank" rel="noopener">${esc(r.address)}</a>` : '')}
+      ${kv('Vzkaz', r.note ? esc(r.note) : '')}${kv('Moje pozn.', r.admin_note ? esc(r.admin_note) : '')}
+      ${kv('EET', er.length ? `${kc(er.filter((x) => x.status === 'ok').reduce((a, x) => a + Number(x.amount), 0))} zaevidováno` : '')}
+      ${kv('Číslo', `#${esc(r.code)}${madeAt(r) ? ` · ${madeAt(r)}` : ''}`)}</dl>
+    ${step ? `<button class="btn primary wide" data-a="${step[0]}">${step[1]}</button>` : ''}
+    ${group('Peníze', money)}${group('Zákazník', msg)}${group('Rezervace', more)}</div>`;
+}
+function showDetail(it) {
+  const r = S.res.find((x) => x.id === it.dataset.id);
+  if (!r) { const x = S.hist.find((z) => String(z.id) === it.dataset.id); if (!x) return;
+    return openQL(it, `<h3>${esc(x.customer_name)}</h3><p class="sub">${esc(itemName(x.item_id))} · ${MONTHS[x.month - 1]} ${x.year}${x.kind === 'sale' ? ' · prodej' : ''}</p><dl><dt>Částka</dt><dd><b>${kc(x.amount)}</b></dd>${x.note ? `<dt>Poznámka</dt><dd>${esc(x.note)}</dd>` : ''}</dl>`); }
+  openQL(it, detail(r), (ov) => ov.addEventListener('click', (e) => { const a = e.target.closest('[data-a]'); if (a) { closeQL(true); ACT[a.dataset.a](r); } }));
+}
+async function toggleInline(it) {
+  let bd = it.querySelector(':scope>.bd');
+  if (bd) { if (!calm()) await genie(bd, false).finished.catch(() => {}); bd.remove(); return; }
+  const r = S.res.find((x) => x.id === it.dataset.id); if (!r) return;
+  bd = document.createElement('div'); bd.className = 'bd'; bd.innerHTML = detail(r); it.appendChild(bd);
+  if (!calm()) genie(bd, true);
+}
+/* sbalovací sekce */
+let CLOSED = []; try { CLOSED = JSON.parse(localStorage.getItem('pj-closed') || '[]'); } catch {}
+const section = (key, title, count, body, extra = '') => `<details class="blk" data-key="${key}"${CLOSED.includes(key) ? '' : ' open'}><summary>${title} <em>${count}</em>${extra}</summary><div class="in">${body}</div></details>`;
+function wireSections() {
+  app.querySelectorAll('details.blk').forEach((d) => d.querySelector('summary').addEventListener('click', async (e) => {
+    if (e.target.closest('button')) return;
+    e.preventDefault(); if (d.dataset.anim) return; d.dataset.anim = '1';
+    const w = d.querySelector(':scope>.in'), closing = d.open;
+    CLOSED = CLOSED.filter((k) => k !== d.dataset.key); if (closing) CLOSED.push(d.dataset.key);
+    try { localStorage.setItem('pj-closed', JSON.stringify(CLOSED)); } catch {}
+    if (closing) { if (!calm()) await genie(w, false).finished.catch(() => {}); d.open = false; }
+    else { d.open = true; if (!calm()) await genie(w, true).finished.catch(() => {}); }
+    delete d.dataset.anim;
+  }));
 }
 
 /* ---------- pohledy ---------- */
-function viewPoptavky() {
-  const list = S.res.filter((r) => r.status === 'pending');
-  return `<h2>Nové poptávky</h2>` + (list.length ? list.map(card).join('') : `<div class="empty">Žádná nová poptávka. Až přijde, uvidíte ji tady.</div>`);
-}
-function viewAktualni() {
+function viewTed() {
   const t = todayIso();
-  const list = S.res.filter((r) => r.status === 'confirmed');
-  const now = list.filter((r) => r.start_date <= t), next = list.filter((r) => r.start_date > t);
-  return `<h2>Půjčeno teď</h2>` + (now.length ? now.map(card).join('') : `<div class="empty">Nic není půjčené.</div>`) +
-    `<h2 style="margin-top:28px">Nadcházející</h2>` + (next.length ? next.map(card).join('') : `<div class="empty">Žádné potvrzené rezervace.</div>`);
+  const pend = S.res.filter((r) => r.status === 'pending');
+  const conf = S.res.filter((r) => r.status === 'confirmed');
+  const now = conf.filter((r) => r.start_date <= t), next = conf.filter((r) => r.start_date > t);
+  const owe = S.res.filter((r) => r.status === 'returned' && r.paid_status === 'unpaid');
+  const list = (a) => a.map((r) => row(r, { step: true })).join('');
+  const sec = (k, title, a) => (a.length ? section(k, title, a.length, list(a)) : '');
+  return (sec('pend', 'Nové poptávky', pend) + sec('now', 'Půjčeno teď', now) + sec('next', 'Nadcházející', next) + sec('owe', 'Čeká na zaplacení', owe))
+    || `<div class="empty">Teď není co řešit.</div>`;
 }
 const MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
 /* vrácené rezervace z aplikace se počítají do historie spolu s tabulkou */
-function appHist() {
-  return S.res.filter((r) => r.status === 'returned').map((r) => {
-    const d = pd(r.start_date);
-    return { id: r.id, year: d.getFullYear(), month: d.getMonth() + 1, customer_name: r.customer_name, item_id: r.item_id, amount: r.rent_amount, note: r.deposit_retained > 0 ? `Z kauce zadrženo ${kc(r.deposit_retained)}${r.deposit_retained_reason ? ' – ' + r.deposit_retained_reason : ''}` : null, kind: 'rental' };
-  }).sort((a, b) => b.year - a.year || b.month - a.month);
-}
-function viewHistorie() {
-  const years = [...new Set(S.hist.concat(appHist()).map((h) => h.year))].sort((a, b) => b - a);
-  if (!S.hYear || (S.hYear !== -1 && !years.includes(S.hYear))) S.hYear = years[0] || new Date().getFullYear();
-  const q = S.hQ.trim().toLowerCase();
-  const all = S.hist.concat(appHist());
-  const inYear = S.hYear === -1 ? all : all.filter((h) => h.year === S.hYear);
-  const rows = q ? all.filter((h) => h.customer_name.toLowerCase().includes(q) || (h.note || '').toLowerCase().includes(q)) : inYear;
-  const sum = (a) => a.reduce((x, h) => x + h.amount, 0);
-  const chips = [...years.map((y) => [y, String(y)]), [-1, 'Vše']].map(([k, l]) => `<button data-hy="${k}" aria-pressed="${S.hYear === k}">${l}</button>`).join('');
-  const byItem = S.items.map((i) => { const a = inYear.filter((h) => h.item_id === i.id); return { n: i.name, c: a.length, t: sum(a) }; }).filter((x) => x.c).sort((a, b) => b.t - a.t);
-  const stats = `<div class="card" style="padding:14px 16px"><div style="display:flex;gap:28px;flex-wrap:wrap"><div><div class="muted">Obrat</div><b style="font-size:20px">${kc(sum(inYear))}</b></div><div><div class="muted">Výpůjček</div><b style="font-size:20px">${inYear.length}</b></div></div>` +
-    byItem.map((x) => `<div style="display:flex;justify-content:space-between;margin-top:8px"><span>${esc(x.n)} <span class="muted">(${x.c}×)</span></span><b>${kc(x.t)}</b></div>`).join('') + `</div>`;
-  let list = '', last = '';
-  (q ? rows : rows).forEach((h) => {
-    const key = `${h.year}-${h.month}`;
-    if (key !== last) { list += `<h3 style="margin:18px 0 6px;text-transform:capitalize">${MONTHS[h.month - 1]} ${h.year}</h3>`; last = key; }
-    list += `<div class="card" style="padding:10px 14px;margin-bottom:6px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(h.customer_name)}${h.kind === 'sale' ? ' <span class="muted">(prodej)</span>' : ''}</b><b>${kc(h.amount)}</b></div><div class="muted">${esc(itemName(h.item_id))}</div>${h.note ? `<div class="muted" style="margin-top:4px">${esc(h.note)}</div>` : ''}</div>`;
-  });
-  return `<div class="seg" style="margin-bottom:10px">${chips}</div><input id="hq" type="search" placeholder="Hledat jméno nebo poznámku…" value="${esc(S.hQ)}" style="width:100%;margin-bottom:12px">` +
-    (q ? '' : stats) + (list || `<div class="empty">Nic nenalezeno.</div>`) +
-    `<p class="muted" style="margin-top:14px">Starší údaje jsou z tabulky (jen měsíc, bez přesného dne). Vrácené rezervace z aplikace se přičítají sem automaticky.</p>`;
-}
-function viewArchiv() {
-  const f = { vse: () => true, vraceno: (r) => r.status === 'returned', odmitnuto: (r) => r.status === 'rejected' || r.status === 'cancelled' };
-  const seg = [['vse', 'Vše'], ['vraceno', 'Vráceno'], ['odmitnuto', 'Storno / odmítnuto'], ['historie', 'Historie']].map(([k, l]) => `<button data-seg="${k}" aria-pressed="${S.archive === k}">${l}</button>`).join('');
-  if (S.archive === 'historie') return `<h2>Archiv</h2><div class="seg" style="margin-bottom:12px">${seg}</div>` + viewHistorie();
-  const list = S.res.filter((r) => ['returned', 'rejected', 'cancelled'].includes(r.status)).filter(f[S.archive]).reverse();
-  const year = new Date().getFullYear();
-  const sum = S.res.filter((r) => r.status === 'returned' && r.start_date.startsWith(String(year))).reduce((a, r) => a + r.rent_amount, 0);
-  return `<h2>Archiv</h2><p class="muted" style="margin:-6px 0 12px">Nájem za rok ${year}: <b style="color:var(--ink)">${kc(sum)}</b></p><div class="seg">${seg}</div>` +
-    (list.length ? list.map(card).join('') : `<div class="empty">Zatím prázdné.</div>`);
-}
-const OV_ST = [['aktivni', 'Aktivní'], ['vse', 'Vše'], ['pending', 'Čeká'], ['confirmed', 'Potvrzeno'], ['returned', 'Vráceno'], ['zruseno', 'Storno / odmítnuto']];
-function viewPrehled() {
-  const o = S.ov;
-  const stOk = { aktivni: (r) => ['pending', 'confirmed'].includes(r.status), vse: () => true, pending: (r) => r.status === 'pending', confirmed: (r) => r.status === 'confirmed', returned: (r) => r.status === 'returned', zruseno: (r) => ['rejected', 'cancelled'].includes(r.status) }[o.st];
-  const q = o.q.trim().toLowerCase();
-  let rows = S.res.filter(stOk).filter((r) => o.item === 'vse' || r.item_id === o.item)
-    .filter((r) => !q || [r.customer_name, r.phone, r.email, r.address, r.code, r.note, r.admin_note].some((v) => String(v || '').toLowerCase().includes(q)));
-  rows = rows.sort((a, b) => (o.st === 'aktivni' || o.st === 'pending' || o.st === 'confirmed' ? a.start_date.localeCompare(b.start_date) : b.start_date.localeCompare(a.start_date)));
-  const STL = { pending: 'Čeká', confirmed: 'Potvrzeno', returned: 'Vráceno', rejected: 'Odmítnuto', cancelled: 'Storno' };
-  const stChips = OV_ST.map(([k, l]) => `<button data-ovst="${k}" aria-pressed="${o.st === k}">${l}</button>`).join('');
-  const itChips = [['vse', 'Vše']].concat(S.items.filter((i) => i.active).map((i) => [i.id, i.short_name || i.name])).map(([k, l]) => `<button data-ovit="${k}" aria-pressed="${o.item === k}">${esc(l)}</button>`).join('');
-  const live = rows.filter((r) => !['rejected', 'cancelled'].includes(r.status));
-  const sum = live.reduce((a, r) => a + r.rent_amount, 0);
-  let list = '', last = '';
-  rows.forEach((r) => {
-    const key = r.start_date.slice(0, 7);
-    if (key !== last) { const d = pd(r.start_date); list += `<h3 style="margin:16px 0 6px;text-transform:capitalize">${MONTHS[d.getMonth()]} ${d.getFullYear()}</h3>`; last = key; }
-    const cls = r.status === 'pending' ? 'new' : r.status === 'confirmed' ? 'ok' : r.status === 'returned' ? '' : 'warn';
-    list += `<button class="card ov" data-open="${r.id}" style="padding:10px 14px;margin-bottom:6px;text-align:left;border:0;width:100%;cursor:pointer;gap:4px">
-      <div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(r.customer_name)}</b><b>${kc(r.rent_amount)}</b></div>
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>${esc(itemName(r.item_id))} · ${esc(range(r))} <span class="muted">(${daysWord(nDays(r))})</span></span><span class="tag ${cls}">${STL[r.status]}</span></div>
-      ${r.phone ? `<div class="muted" style="font-size:13px">${esc(fmtPhone(r.phone))}${r.delivery ? ' · dovoz' : ''}</div>` : ''}</button>`;
-  });
-  return `<h2>Přehled</h2><div class="seg">${stChips}</div><div class="seg">${itChips}</div>
-    <input id="ovq" type="search" placeholder="Hledat jméno, telefon, e-mail, kód…" value="${esc(o.q)}" style="width:100%;margin-bottom:12px;min-height:44px;border:1.5px solid #CFCAC0;border-radius:12px;padding:0 14px;font:inherit;background:#fff">
-    <p class="muted" style="margin:0 2px 8px">Rezervací: <b style="color:var(--ink)">${rows.length}</b> · nájem celkem <b style="color:var(--ink)">${kc(sum)}</b></p>` +
-    (list || `<div class="empty">Nic nenalezeno.</div>`);
+const RF = [['aktivni', 'Aktivní'], ['hotove', 'Hotové'], ['zrusene', 'Zrušené'], ['vse', 'Vše']];
+function viewRezervace() {
+  const o = S.ov, q = o.q.trim().toLowerCase();
+  const ok = { aktivni: ['pending', 'confirmed'], hotove: ['returned'], zrusene: ['rejected', 'cancelled'], vse: ['pending', 'confirmed', 'returned', 'rejected', 'cancelled'] }[o.st];
+  const old = o.st === 'hotove' || o.st === 'vse' ? S.hist : [];
+  const years = [...new Set(S.hist.map((h) => h.year).concat(S.res.map((r) => +r.start_date.slice(0, 4))))].sort((a, b) => b - a);
+  const hit = (vals) => !q || vals.some((v) => String(v || '').toLowerCase().includes(q));
+  const all = S.res.filter((r) => ok.includes(r.status) && hit([r.customer_name, r.phone, r.email, r.address, r.code, r.note, r.admin_note]))
+    .map((r) => ({ y: +r.start_date.slice(0, 4), m: +r.start_date.slice(5, 7), d: r.start_date, item: r.item_id, sum: ['rejected', 'cancelled'].includes(r.status) ? 0 : r.rent_amount, html: () => row(r, { status: o.st === 'vse' || o.st === 'zrusene' }) }))
+    .concat(old.filter((h) => hit([h.customer_name, h.note])).map((h) => ({ y: h.year, m: h.month, d: `${h.year}-${String(h.month).padStart(2, '0')}-00`, item: h.item_id, sum: h.amount,
+      html: () => `<div class="it" data-id="${h.id}"><div class="line"><button class="hd" data-open="${h.id}"><span class="t1"><b>${esc(h.customer_name)}</b>${h.kind === 'sale' ? '<span class="tag">Prodej</span>' : ''}</span><span class="t2">${MONTHS[h.month - 1]} · ${esc(itemName(h.item_id))} · ${kc(h.amount)}</span></button></div></div>` })))
+    .filter((x) => (o.item === 'vse' || x.item === o.item) && (o.year === 'vse' || x.y === +o.year))
+    .sort((a, b) => (o.st === 'aktivni' ? a.d.localeCompare(b.d) : b.d.localeCompare(a.d)));
+  const opt = (v, l, cur) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(l)}</option>`;
+  const groups = []; all.forEach((x) => { const k = `${x.y}-${x.m}`; let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push((g = { k, x, a: [] })); g.a.push(x); });
+  return `<div class="seg full">${RF.map(([k, l]) => `<button data-ovst="${k}" aria-pressed="${o.st === k}">${l}</button>`).join('')}</div>
+    <div class="filters"><select id="fit" aria-label="Věc">${opt('vse', 'Všechny věci', o.item)}${S.items.map((i) => opt(i.id, i.short_name || i.name, o.item)).join('')}</select>
+    <select id="fyr" aria-label="Rok">${opt('vse', 'Všechny roky', o.year)}${years.map((y) => opt(y, y, o.year)).join('')}</select></div>
+    <input id="ovq" type="search" placeholder="Hledat jméno, telefon, kód…" value="${esc(o.q)}">
+    <p class="sum">Celkem <b>${all.length}</b> · nájem <b>${kc(all.reduce((a, x) => a + x.sum, 0))}</b>${info('Hotové zahrnují i starší výpůjčky z tabulky (u nich je známý jen měsíc). Zrušené a odmítnuté se do nájmu nepočítají.')}</p>` +
+    (groups.map((g) => section('m' + g.k, `${MONTHS[g.x.m - 1]} ${g.x.y}`, g.a.length, g.a.map((x) => x.html()).join(''))).join('') || `<div class="empty">Nic nenalezeno.</div>`);
 }
 async function loadStats() {
   const { data, error } = await sb.rpc('pj_stats', { p_days: S.statDays });
@@ -753,19 +841,18 @@ function viewNavstevy() {
   const today = st.daily[st.daily.length - 1] || { views: 0, visits: 0 };
   return `<h2>Návštěvnost</h2><div class="seg">${chips}</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${tile('Návštěvy', st.visits, delta(st.visits, st.prev_visits))}${tile('Zobrazení stránek', st.views, delta(st.views, st.prev_views))}</div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Po dnech</b><div class="seg" style="margin:0"><button data-sm="visits" aria-pressed="${M === 'visits'}">Návštěvy</button><button data-sm="views" aria-pressed="${M === 'views'}">Zobrazení</button></div></div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Po dnech${info('Klepněte na sloupec a nahoře uvidíte podrobnosti dne. Zelené pozadí je víkend. Do stran se posunete na starší dny.')}</b><div class="seg" style="margin:0"><button data-sm="visits" aria-pressed="${M === 'visits'}">Návštěvy</button><button data-sm="views" aria-pressed="${M === 'views'}">Zobrazení</button></div></div>
       <div id="dline" style="background:var(--gsoft);border-radius:12px;padding:8px 12px;font-size:14px;min-height:20px">${dayLine(today)}</div>
       <div class="dchart" style="display:flex;gap:2px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch">${cols}</div>
-      <div class="muted" style="font-size:12px">Najeďte myší nebo klepněte na sloupec a nahoře se zobrazí podrobnosti dne. Zelené pozadí = víkend. Posouvejte do stran pro starší dny.</div>
       <div class="muted" style="font-size:13px">Průměr: <b style="color:var(--ink)">${avg}</b> ${M === 'visits' ? 'návštěv' : 'zobrazení'} denně · nejlepší den: <b style="color:var(--ink)">${dm(best.d)} (${best[M]})</b></div></div>
-    <details class="card" open><summary style="cursor:pointer;font-weight:700">Zájem o položky</summary>
+    <details class="card" open><summary style="cursor:pointer;font-weight:700">Zájem o položky${info('Zobr. = zobrazení stránky položky. Výběr = kolik návštěvníků si ji vybralo v rezervaci. Termín = kolik z nich zvolilo datum. Poptávky = odeslané poptávky. Kontakt = klepnutí na telefon nebo e-mail. Údaje o výběru od 20. 11. 2026.')}</summary>
       <div class="muted" style="font-size:12px;display:grid;grid-template-columns:1fr repeat(4,48px);gap:4px;padding:6px 0;text-align:right"><span style="text-align:left">Položka</span><span>Zobr.</span><span>Výběr</span><span>Termín</span><span>Poptávky</span></div>
       ${(st.items || []).map((x) => `<div style="display:grid;grid-template-columns:1fr repeat(4,48px);gap:4px;padding:6px 0;border-top:1px solid var(--line);text-align:right"><span style="text-align:left">${esc(itemName(x.id))}${x.contacts ? ` <span class="muted" style="font-size:12px">· ${x.contacts}× kontakt</span>` : ''}</span><b>${x.views}</b><b>${x.picks}</b><b>${x.dates}</b><b>${x.requests}</b></div>`).join('') || '<div class="muted">Zatím nic.</div>'}
-      <p class="muted" style="font-size:12px;margin:6px 0 0"><b>Zobr.</b> = zobrazení stránky položky · <b>Výběr</b> = kolik návštěvníků si položku vybralo v rezervaci · <b>Termín</b> = kolik z nich zvolilo datum v kalendáři · <b>Poptávky</b> = odeslané poptávky · <b>kontakt</b> = klepnutí na telefon nebo e-mail. Údaje o výběru se sbírají od 20. 11. 2026.</p></details>
+      </details>
     <div class="card"><b>Nejnavštěvovanější stránky</b>${list(st.pages, (x) => pageName(x.path), 'views', '×')}</div>
     <div class="card"><b>Odkud lidé přišli</b>${list(st.refs, (x) => x.ref || 'Přímo / nezjištěno', 'visits', '')}</div>
     <div class="card"><b>Zařízení</b>${list(st.devices, (x) => DEVS[x.device] || x.device, 'visits', '')}</div>
-    <p class="muted" style="font-size:13px">Návštěva = jedno otevřené okno prohlížeče. Počítá se anonymně, bez cookies a IP adres. Vaše vlastní návštěvy z tohoto zařízení se nezapočítávají.</p>`;
+    <p class="sum">Jak se počítá ${info('Návštěva = jedno otevřené okno prohlížeče. Počítá se anonymně, bez cookies a IP adres. Vaše návštěvy z tohoto zařízení se nepočítají.')}</p>`;
 }
 function viewKalendar() {
   const MON = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
@@ -782,7 +869,7 @@ function viewKalendar() {
       const r = live.find((x) => x.item_id === it.id && x.start_date <= s && x.end_date >= s);
       if (!r) { rows += S.closures.some((c) => (!c.item_id || c.item_id === it.id) && c.start_date <= s && c.end_date >= s) ? '<div class="kc cl"></div>' : '<div class="kc"></div>'; continue; }
       const st = r.start_date === s || d === 1, en = r.end_date === s || d === cnt;
-      rows += `<button class="kc on ${r.status === 'pending' ? 'p' : r.status === 'returned' ? 'r' : ''}${st ? ' st' : ''}${en ? ' en' : ''}" data-open="${r.id}" aria-label="${esc(it.short_name)} ${d}. – ${esc(r.customer_name)}">${st ? first(r.customer_name) : ''}</button>`;
+      rows += `<button class="kc on ${r.status === 'pending' ? 'p' : r.status === 'returned' ? 'r' : ''}${st ? ' st' : ''}${en ? ' en' : ''}" data-open="${r.id}" data-id="${r.id}" aria-label="${esc(it.short_name)} ${d}. – ${esc(r.customer_name)}">${st ? first(r.customer_name) : ''}</button>`;
     }
     rows += '</div>';
   }
@@ -885,7 +972,7 @@ function newRes() {
       }).select().single();
       if (error) return toast('Uložení se nepovedlo: ' + error.message);
       S.res.push(data); S.res.sort((a, b) => a.start_date.localeCompare(b.start_date));
-      closeSheet(); S.tab = 'aktualni'; render(); toast('Rezervace uložena');
+      closeSheet(); S.tab = 'ted'; render(); toast('Rezervace uložena');
     };
   });
 }
@@ -901,20 +988,44 @@ const ICONS = {
 };
 function render() {
   const pending = S.res.filter((r) => r.status === 'pending').length;
-  const views = { poptavky: viewPoptavky, aktualni: viewAktualni, prehled: viewPrehled, navstevy: viewNavstevy, kalendar: viewKalendar, archiv: viewArchiv };
-  const tabs = [['poptavky', 'Poptávky'], ['aktualni', 'Půjčeno'], ['prehled', 'Přehled'], ['kalendar', 'Kalendář'], ['archiv', 'Archiv'], ['navstevy', 'Návštěvy']]
-    .map(([k, l]) => `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${ICONS[k]}${l}${k === 'poptavky' && pending ? `<span class="badge">${pending}</span>` : ''}</button>`).join('');
-  app.innerHTML = `<header class="top"><h1>Půjčovna Žďár</h1><button id="eetb" aria-label="Nastavení EET">EET</button><button id="rf" aria-label="Obnovit">Obnovit</button><button id="lo">Odhlásit</button></header>
-    <main>${S.tab === 'poptavky' ? pushBanner() : ''}${views[S.tab]()}</main>
+  const views = { ted: viewTed, kalendar: viewKalendar, rezervace: viewRezervace, navstevy: viewNavstevy };
+  const tabs = [['ted', 'Teď', 'aktualni'], ['kalendar', 'Kalendář', 'kalendar'], ['rezervace', 'Rezervace', 'prehled']]
+    .map(([k, l, i]) => `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${ICONS[i]}${l}${k === 'ted' && pending ? `<span class="badge">${pending}</span>` : ''}</button>`).join('');
+  app.innerHTML = `<header class="top"><h1>${S.tab === 'navstevy' ? 'Návštěvnost' : 'Půjčovna Žďár'}</h1><button id="more" aria-label="Další">⋯ Více</button></header>
+    <main>${S.tab === 'ted' ? pushBanner() : ''}${views[S.tab]()}</main>
     <button class="fab" id="add"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Rezervace</button>
     <nav class="tabs">${tabs}</nav>`;
   document.title = (pending ? `(${pending}) ` : '') + 'Správa – Půjčovna Žďár';
   document.body.classList.toggle('cal', S.tab === 'kalendar');
   const ch = document.querySelector('.dchart'); if (ch) ch.scrollLeft = ch.scrollWidth;
+  wireSections();
 }
+function moreMenu(btn) {
+  openQL(btn, `<h3>Další</h3><div class="choices">
+    <button class="btn ghost" data-m="navstevy">Návštěvnost webu</button><button class="btn ghost" data-m="eet">EET – nastavení</button>
+    <button class="btn ghost" data-m="closed">Zavřené dny</button><button class="btn ghost" data-m="refresh">Obnovit data</button><button class="btn ghost" data-m="out">Odhlásit</button></div>`,
+  (ov) => ov.querySelectorAll('[data-m]').forEach((b) => (b.onclick = async () => {
+    closeQL(true); const m = b.dataset.m;
+    if (m === 'navstevy') { S.tab = 'navstevy'; S.stats = null; render(); }
+    else if (m === 'eet') eetSettings();
+    else if (m === 'closed') closuresSheet();
+    else if (m === 'refresh') { await load(); render(); toast('Aktualizováno'); }
+    else { await sb.auth.signOut(); boot(); }
+  })));
+}
+app.addEventListener('change', (e) => {
+  if (e.target.id === 'fit') { S.ov.item = e.target.value; render(); }
+  if (e.target.id === 'fyr') { S.ov.year = e.target.value; render(); }
+});
+document.addEventListener('click', (e) => {
+  const i = e.target.closest('[data-info]'), old = document.querySelector('.bubble');
+  old?.remove(); if (!i) return;
+  e.preventDefault(); e.stopPropagation();
+  const b = document.createElement('div'); b.className = 'bubble'; b.textContent = i.dataset.info; document.body.appendChild(b);
+}, true);
 app.addEventListener('input', (e) => {
-  if (e.target.id !== 'hq' && e.target.id !== 'ovq') return;
-  const id = e.target.id; if (id === 'hq') S.hQ = e.target.value; else S.ov.q = e.target.value;
+  if (e.target.id !== 'ovq') return;
+  const id = e.target.id; S.ov.q = e.target.value;
   const pos = e.target.selectionStart; render();
   const el = document.getElementById(id); if (el) { el.focus(); el.setSelectionRange(pos, pos); }
 });
@@ -929,23 +1040,16 @@ app.addEventListener('click', async (e) => {
   if (b.dataset.sm) { S.statMetric = b.dataset.sm; render(); return; }
   if (b.dataset.sd) { S.statDays = +b.dataset.sd; S.stats = null; render(); return; }
   if (b.dataset.tab) { S.tab = b.dataset.tab; if (S.tab === 'navstevy') S.stats = null; render(); scrollTo(0, 0); return; }
-  if (b.dataset.seg) { S.archive = b.dataset.seg; render(); return; }
   if (b.dataset.ovst) { S.ov.st = b.dataset.ovst; render(); return; }
-  if (b.dataset.ovit) { S.ov.item = b.dataset.ovit; render(); return; }
-  if (b.dataset.hy) { S.hYear = +b.dataset.hy; render(); return; }
   if (b.dataset.cal) { S.calM += +b.dataset.cal; if (S.calM < 0) { S.calM = 11; S.calY--; } if (S.calM > 11) { S.calM = 0; S.calY++; } render(); return; }
   if (b.dataset.open) {
-    const r = S.res.find((x) => x.id === b.dataset.open);
-    if (r) sheet(card(r).replace('<article class="card"', '<article class="card" style="padding:0"') + '<button class="btn ghost" data-close>Zavřít</button>',
-      (el) => el.addEventListener('click', (ev) => { const a = ev.target.closest('[data-a]'); if (a) { closeSheet(); ACT[a.dataset.a](r); } }));
-    return;
+    if (b.classList.contains('hd')) { const it = b.closest('.it'); return e.altKey ? toggleInline(it) : showDetail(it); }
+    return showDetail(b);
   }
-  if (b.id === 'eetb') return eetSettings();
   if (b.id === 'pushOn') return pushOn();
   if (b.id === 'add') return newRes();
   if (b.id === 'closeDays') return closuresSheet();
-  if (b.id === 'rf') { await load(); render(); toast('Aktualizováno'); return; }
-  if (b.id === 'lo') { await sb.auth.signOut(); return boot(); }
+  if (b.id === 'more') return moreMenu(b);
   if (b.dataset.a) { const r = S.res.find((x) => x.id === b.closest('[data-id]').dataset.id); if (r) ACT[b.dataset.a](r); }
 });
 
