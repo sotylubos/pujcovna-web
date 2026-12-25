@@ -156,9 +156,6 @@ def head(title, desc, path="/", image="/img/hrad-1.jpg", ld=None):
 <meta name="theme-color" content="#1F4D3A">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 {ld_html}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -180,7 +177,7 @@ FOOT = f"""
 <a class="mail" href="mailto:{EMAIL}">{EMAIL}</a>
 </div>
 <div class="foot-col"><b>Kde nás najdete</b>Světnov 201<br>591 02 Žďár nad Sázavou<br><br>Předání večer a o víkendu, po domluvě.</div>
-<div class="foot-col"><b>Provozovatel</b>Lubomír Šotek<br>IČ 71391134<br><br><a href="/podminky.html">Podmínky zapůjčení</a><br><a href="/gdpr.html">Ochrana osobních údajů</a></div>
+<div class="foot-col"><b>Provozovatel</b>Lubomír Šotek<br>IČ 71391134<br><br><a href="/podminky.html">Podmínky zapůjčení</a><br><a href="/gdpr.html">Ochrana osobních údajů</a><br><br><a href="https://motoska.cz/" target="_blank" rel="noopener">MOTOSKA.cz – web o motorkách</a></div>
 </div>
 <div class="wrap foot-bottom">© 2026 Půjčovna Žďár</div>
 </footer>
@@ -336,6 +333,7 @@ def index():
 <p>Půjčujeme zákazníkům ze Žďáru nad Sázavou a okolí, na Žďársku i na Vysočině (například {AREAS}). Zarezervujete online, předání je večer i o víkendu a skákací hrad vám na přání přivezeme a postavíme.</p>
 </div>
 <div class="prose faq" style="margin-top:28px"><h2>Časté otázky</h2>{"".join(f"<details><summary>{e(q)}</summary><p>{e(a_)}</p></details>" for q, a_ in HOME_FAQ)}</div></div></section>
+<section class="wrap moto"><a href="https://motoska.cz/" target="_blank" rel="noopener"><span><b>Jste motorkář?</b>Tak to vám asi nepomůžeme. Ale zkuste to na tomhle motorkářském webu.</span><span class="moto-go">MOTOSKA.cz →</span></a></section>
 </main>
 {FOOT}
 {config_script()}
