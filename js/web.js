@@ -76,6 +76,9 @@
   function pick(id) {
     if (!items[id]) return;
     st.item = id; st.start = st.end = null; showErr(calErr, '');
+    /* Dovoz nabízíme jen u hradu */
+    $('#deliveryRow').hidden = id !== 'hrad';
+    if (id !== 'hrad') form.elements.delivery.checked = false;
     $$('.chip').forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.item === id ? 'true' : 'false'); });
     loadBusy();
   }
@@ -171,7 +174,7 @@
     var btn = $('#resSubmit'); btn.disabled = true; btn.textContent = 'Odesílám…';
     api('rpc/pj_create_reservation', {
       p_item: st.item, p_start: st.start, p_end: st.end || st.start, p_name: f.name.value, p_email: f.email.value,
-      p_phone: f.phone.value, p_note: f.note.value, p_delivery: f.delivery.checked, p_address: f.address.value
+      p_phone: f.phone.value, p_note: f.note.value, p_delivery: st.item === 'hrad' && f.delivery.checked, p_address: f.address.value
     }).then(function (code) {
       $('#resCode').textContent = code;
       form.hidden = true; $('#resDone').hidden = false;
