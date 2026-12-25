@@ -218,7 +218,7 @@ def index():
     chips = "".join(f'<button type="button" class="chip" data-item="{it["id"]}" aria-pressed="false">{e(it["short_name"])}</button>' for it in ITEMS)
     perks = "".join([
         perk(ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), "Večer i o víkendu", "Čas předání domluvíme podle vás."),
-        perk(ic('<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'), "Můžeme přivézt", "Na přání vám věc přivezeme až k vám."),
+        perk(ic('<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'), "Hrad přivezeme", "Skákací hrad na přání dovezeme až k vám."),
         perk(ic('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM17 20h4v-3"/>'), "Převodem, QR nebo hotově", "Platit můžete, jak se vám to hodí."),
         perk(ic('<path d="M20 6 9 17l-5-5"/>'), "Vše vám ukážeme", "Montáž i obsluhu vysvětlíme při předání."),
     ])
@@ -232,7 +232,7 @@ def index():
 <div class="hero-text">
 <span class="pill">Světnov u Žďáru nad Sázavou</span>
 <h1>Půjčovna ve Žďáru nad Sázavou: půjčte si, co zrovna potřebujete.</h1>
-<p class="lead">Skákací hrad na oslavu, čistič na koberce, střešní box na dovolenou. Zarezervujete online, vyzvednete si u nás, nebo vám to přivezeme až domů.</p>
+<p class="lead">Skákací hrad na oslavu, čistič na koberce, střešní box na dovolenou. Zarezervujete online, vyzvednete si u nás. Skákací hrad vám na přání i přivezeme.</p>
 <div class="hero-actions"><a class="btn btn-accent" href="#rezervace">Vybrat termín</a><a class="btn btn-outline" href="tel:{PHONE_LINK}">{PHONE_SVG} 777 097 902</a></div>
 </div>
 <div class="hero-media">
